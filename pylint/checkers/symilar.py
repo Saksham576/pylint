@@ -863,10 +863,12 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
             ignore_imports=self.linter.config.ignore_imports,
             ignore_signatures=self.linter.config.ignore_signatures,
         )
+        self._module_filepaths: dict[str, str | None] = {}
 
     def open(self) -> None:
         """Init the checkers: reset linesets and statistics information."""
         self.linesets = []
+        self._module_filepaths.clear()
         self.linter.stats.reset_duplicated_lines()
 
     def process_module(self, node: nodes.Module) -> None:
@@ -888,6 +890,7 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
                 DeprecationWarning,
                 stacklevel=2,
             )
+        self._module_filepaths[self.linter.current_name] = self.linter.current_file
         with node.stream() as stream:
             self.append_stream(
                 self.linter.current_name, stream, node.file_encoding, tree=node
@@ -898,6 +901,8 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
         total = sum(len(lineset) for lineset in self.linesets)
         duplicated = 0
         stats = self.linter.stats
+        original_name = self.linter.current_name
+        original_file = self.linter.current_file
         for num, couples in self._compute_sims():
             msg = []
             lineset = start_line = end_line = None
@@ -909,8 +914,15 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
                 for line in lineset.real_lines[start_line:end_line]:
                     msg.append(line.rstrip())
 
+            # Attribute the message to the first involved module rather than
+            # the last-checked module which may be unrelated (see #2368).
+            first_module = min(c[0].name for c in couples)
+            self.linter.current_name = first_module
+            self.linter.current_file = self._module_filepaths.get(first_module)
             self.add_message("R0801", args=(_count_files(couples), "\n".join(msg)))
             duplicated += num * (len(couples) - 1)
+        self.linter.current_name = original_name
+        self.linter.current_file = original_file
         nb_duplicated_lines = int(duplicated)
         percent_duplicated_lines = _percent_duplicated(duplicated, total)
         stats.nb_duplicated_lines += nb_duplicated_lines
