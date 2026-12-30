@@ -1,0 +1,4 @@
+Remove the ``reportArgumentType`` pyright disable from
+``pylint/extensions/docstyle.py`` by handling modules without a file.
+
+Refs #12223

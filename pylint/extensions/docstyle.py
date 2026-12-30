@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-
 from __future__ import annotations
 
 import linecache
@@ -68,7 +65,8 @@ class DocStringStyleChecker(checkers.BaseChecker):
 
         if docstring:
             lineno = node.fromlineno + 1
-            line = linecache.getline(node.root().file, lineno).lstrip()
+            filename = node.root().file
+            line = linecache.getline(filename, lineno).lstrip() if filename else ""
             if line and line.find('"""') == 0:
                 return
             if line and "'''" in line:
